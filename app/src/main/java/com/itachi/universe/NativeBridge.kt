@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.view.WindowManager
 import android.webkit.CookieManager
@@ -24,6 +25,17 @@ class NativeBridge(
 
     @JavascriptInterface
     fun deviceId(): String = DeviceId.get(activity)
+
+    @JavascriptInterface
+    fun deviceModel(): String {
+        val brand = (Build.MANUFACTURER ?: "").trim()
+        val model = (Build.MODEL ?: "").trim()
+        return when {
+            model.isEmpty() -> brand.ifEmpty { "Android" }
+            brand.isEmpty() || model.startsWith(brand, ignoreCase = true) -> model
+            else -> "${brand.replaceFirstChar { it.uppercase() }} $model"
+        }
+    }
 
     @JavascriptInterface
     fun versionCode(): Int = BuildConfig.VERSION_CODE
