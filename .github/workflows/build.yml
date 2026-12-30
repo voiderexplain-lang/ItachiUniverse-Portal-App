@@ -1,0 +1,97 @@
+name: Build Signed Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      web_app_url:
+        description: "Website URL (Vercel URL or HF /portal URL)"
+        required: false
+        default: ""
+      application_id:
+        description: "Package ID (default: com.itachi.universe.portal for side-by-side install)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Prepare Release Keystore
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_STORE_PASS: ${{ secrets.RELEASE_STORE_PASS }}
+          RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASS }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -n "$RELEASE_KEYSTORE_B64" ]; then
+            echo "Decoding release keystore from GitHub secret..."
+            echo "$RELEASE_KEYSTORE_B64" | base64 --decode > app/release.keystore
+          else
+            echo "RELEASE_KEYSTORE_B64 not set; generating fallback release keystore..."
+            STORE_PASS="${RELEASE_STORE_PASS:-itachi123456}"
+            KEY_PASS="${RELEASE_KEY_PASS:-itachi123456}"
+            KEY_ALIAS="${RELEASE_KEY_ALIAS:-itachi}"
+            keytool -genkeypair -v \
+              -keystore app/release.keystore \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Itachi Universe, OU=App, O=ItachiUniverse, L=India, S=Bihar, C=IN"
+          fi
+
+      - name: Build Signed Release APK
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          WEB_APP_URL: ${{ github.event.inputs.web_app_url || vars.WEB_APP_URL || secrets.WEB_APP_URL || 'https://pankaj780-itachi-tg-stream.hf.space/portal' }}
+          APPLICATION_ID: ${{ github.event.inputs.application_id || vars.APPLICATION_ID || 'com.itachi.universe.portal' }}
+          APP_HEADER_SECRET: ${{ secrets.APP_HEADER_SECRET || vars.APP_HEADER_SECRET || 'itachi-native-v1' }}
+          KEYSTORE_FILE: release.keystore
+          RELEASE_STORE_PASS: ${{ secrets.RELEASE_STORE_PASS || 'itachi123456' }}
+          RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASS || 'itachi123456' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || 'itachi' }}
+        run: |
+          gradle assembleRelease --no-daemon
+          APK_SRC="app/build/outputs/apk/release/app-release.apk"
+          APK_OUT="ItachiUniverse-v2.0.${RUN_NUMBER}.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          ls -lh "$APK_OUT"
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ItachiUniverse-v2.0.${{ github.run_number }}
+          path: ItachiUniverse-v2.0.${{ github.run_number }}.apk
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.0.${{ github.run_number }}
+          name: Itachi Universe v2.0.${{ github.run_number }}
+          body: |
+            Automated signed release build of **Itachi Universe** (`v2.0.${{ github.run_number }}`).
+          files: ItachiUniverse-v2.0.${{ github.run_number }}.apk

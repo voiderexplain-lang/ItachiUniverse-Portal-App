@@ -1,0 +1,85 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+def runNumber = (System.getenv("RUN_NUMBER") ?: "1").toInteger()
+def webAppUrl = System.getenv("WEB_APP_URL") ?: "https://pankaj780-itachi-tg-stream.hf.space/portal"
+def appHeaderSecret = System.getenv("APP_HEADER_SECRET") ?: "itachi-native-v1"
+def appId = System.getenv("APPLICATION_ID") ?: "com.itachi.universe.portal"
+
+def escapeForBuildConfig = { String v ->
+    "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+}
+
+android {
+    namespace 'com.itachi.universe'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId appId
+        minSdk 24
+        targetSdk 35
+        versionCode 2000 + runNumber
+        versionName "2.0.${runNumber}"
+
+        buildConfigField "String", "WEB_APP_URL", escapeForBuildConfig(webAppUrl)
+        buildConfigField "String", "APP_HEADER_SECRET", escapeForBuildConfig(appHeaderSecret)
+        buildConfigField "boolean", "SECURE_SCREEN_DEFAULT", "false"
+    }
+
+    signingConfigs {
+        release {
+            def ksPath = System.getenv("KEYSTORE_FILE") ?: "release.keystore"
+            def ksFile = file(ksPath)
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword System.getenv("RELEASE_STORE_PASS") ?: "itachi123456"
+                keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: "itachi"
+                keyPassword System.getenv("RELEASE_KEY_PASS") ?: "itachi123456"
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            def ksPath = System.getenv("KEYSTORE_FILE") ?: "release.keystore"
+            if (file(ksPath).exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            minifyEnabled false
+        }
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    packaging {
+        resources {
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core-ktx:1.13.1'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.activity:activity-ktx:1.9.3'
+    implementation 'androidx.webkit:webkit:1.12.1'
+    implementation 'com.google.android.material:material:1.12.0'
+}
