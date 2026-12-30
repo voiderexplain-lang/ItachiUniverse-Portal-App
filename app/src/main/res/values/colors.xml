@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_bg">#FAF7F7</color>
+    <color name="crimson_primary">#C81E3A</color>
+    <color name="crimson_dark">#A3162E</color>
+    <color name="crimson_soft">#FFF1F2</color>
+    <color name="obsidian_bg">#12070A</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>
