@@ -37,7 +37,7 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Prepare Release Keystore
+      - name: Prepare Release Keystore (Matches Old App Signing Key for Same Device ID)
         env:
           RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
           RELEASE_STORE_PASS: ${{ secrets.RELEASE_STORE_PASS }}
@@ -45,15 +45,15 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           if [ -n "$RELEASE_KEYSTORE_B64" ]; then
-            echo "Decoding release keystore from GitHub secret..."
-            echo "$RELEASE_KEYSTORE_B64" | base64 --decode > app/release.keystore
+            echo "Decoding permanent release keystore (same Device ID as old app)..."
+            echo "$RELEASE_KEYSTORE_B64" | base64 -d > app/itachi-release.jks
           else
-            echo "RELEASE_KEYSTORE_B64 not set; generating fallback release keystore..."
+            echo "::warning::RELEASE_KEYSTORE_B64 secret not set! Generating temporary keystore (Device ID will NOT match old app until you add RELEASE_KEYSTORE_B64)."
             STORE_PASS="${RELEASE_STORE_PASS:-itachi123456}"
-            KEY_PASS="${RELEASE_KEY_PASS:-itachi123456}"
-            KEY_ALIAS="${RELEASE_KEY_ALIAS:-itachi}"
+            KEY_PASS="${RELEASE_KEY_PASS:-$STORE_PASS}"
+            KEY_ALIAS="${RELEASE_KEY_ALIAS:-itachi_key}"
             keytool -genkeypair -v \
-              -keystore app/release.keystore \
+              -keystore app/itachi-release.jks \
               -storepass "$STORE_PASS" \
               -keypass "$KEY_PASS" \
               -alias "$KEY_ALIAS" \
@@ -69,10 +69,10 @@ jobs:
           WEB_APP_URL: ${{ github.event.inputs.web_app_url || vars.WEB_APP_URL || secrets.WEB_APP_URL || 'https://pankaj780-itachi-tg-stream.hf.space/portal' }}
           APPLICATION_ID: ${{ github.event.inputs.application_id || vars.APPLICATION_ID || 'com.itachi.universe.portal' }}
           APP_HEADER_SECRET: ${{ secrets.APP_HEADER_SECRET || vars.APP_HEADER_SECRET || 'itachi-native-v1' }}
-          KEYSTORE_FILE: release.keystore
+          KEYSTORE_FILE: itachi-release.jks
           RELEASE_STORE_PASS: ${{ secrets.RELEASE_STORE_PASS || 'itachi123456' }}
-          RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASS || 'itachi123456' }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || 'itachi' }}
+          RELEASE_KEY_PASS: ${{ secrets.RELEASE_KEY_PASS || secrets.RELEASE_STORE_PASS || 'itachi123456' }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS || 'itachi_key' }}
         run: |
           gradle assembleRelease --no-daemon
           APK_SRC="app/build/outputs/apk/release/app-release.apk"
